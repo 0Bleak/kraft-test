@@ -1,0 +1,52 @@
+services:
+  kafka:
+    image: apache/kafka:4.1.1
+    container_name: kafka-kraft-test
+    ports:
+      - "9092:9092"  # Expose Kafka broker port to host
+    environment:
+      KAFKA_KRAFT_MODE: 'true'  # Enable KRaft mode (no ZooKeeper)
+      CLUSTER_ID: 'UI0pMH+dthj+K04z044Myiq39UDRBNra/HsRWAqDlQs='
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-kraft-test:9093
+      KAFKA_OFFSETS_REPLICATION_FACTOR: 1
+
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-kraft-test:9092  # Use container hostname here
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    volumes:
+      - kafka_kraft:/var/lib/kafka/data
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    container_name: kafka-ui
+    ports:
+      - "8080:8080"
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local-kafka
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-kraft-test:9092
+
+  food_order_producer:
+    build:
+      context: .
+      dockerfile: Dockerfile.producer
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka-kraft-test:9092
+
+  food_order_consumer:
+    build:
+      context: .
+      dockerfile: Dockerfile.consumer
+    depends_on:
+      - kafka
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka-kraft-test:9092
+
+volumes:
+  kafka_kraft:
